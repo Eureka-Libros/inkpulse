@@ -832,7 +832,7 @@ $objSpreadsheet->getActiveSheet()->getStyle('K'.$conta)->applyFromArray($estilo_
 
 
 
-$cumplimiento=round($t_venta_real / $t_venta_estimada,2);
+$cumplimiento = ($t_venta_estimada != 0) ? round($t_venta_real / $t_venta_estimada, 2) : 0;
 
 
 //totales por grado
