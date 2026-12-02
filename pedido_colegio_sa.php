@@ -23,6 +23,9 @@ require_once(__DIR__ . "/includes/historial_estados.php");
 $tp_estado_map = [3 => 2, 4 => 4, 5 => 3, 6 => 5, 7 => 6, 8 => 7];
 $tp_estado_label = [3 => 'Aprobado', 4 => 'Entregado', 5 => 'Anulado', 6 => 'Procesando', 7 => 'Facturación', 8 => 'En despacho'];
 $procesado_info = null;
+// ¿Ya está registrado ("consignado") en Backorders sin adopción? (backorders no anulados del pedido)
+require_once(__DIR__ . "/includes/backorders_sa_datos.php");
+$bsa_registrado = bsa_pedidos2_registrados($bdd, [$id_pedido])[$id_pedido] ?? [];
 if (isset($tp_estado_map[$tp])) {
   crear_tabla_historial_estados($bdd);
   $procesado_info = obtener_historial_estado($bdd, 'pedidos_sa', $id_pedido, $tp_estado_map[$tp]);
@@ -430,6 +433,16 @@ $ph_cant_aprob = $col_cant_aprob ? '' : ' d-print-none';
             <p class="mc-card-val"><?= (intval($pedido['fac_rem'] ?? 0) == 1) ? 'Factura' : 'Remisión' ?></p>
           </div>
         </div>
+        <?php if ($bsa_registrado): ?>
+        <div class="mc-card">
+          <div class="mc-card-icon green"><i class="bi bi-journal-check"></i></div>
+          <div>
+            <p class="mc-card-label">Backorders</p>
+            <p class="mc-card-val"><span class="pc-badge pc-badge-green">Registrado</span>
+              <a href="backorders_sa_informe.php" target="_blank" style="font-size:.8rem;">#<?= implode(', #', $bsa_registrado) ?></a></p>
+          </div>
+        </div>
+        <?php endif; ?>
         <div class="mc-card">
           <div class="mc-card-icon <?= $ac['badge'] === 'yellow' ? 'amber' : $ac['badge'] ?>"><i class="bi bi-flag-fill"></i></div>
           <div>
@@ -485,7 +498,7 @@ $ph_cant_aprob = $col_cant_aprob ? '' : ' d-print-none';
                 <th>PVP</th>
                 <th>Descuento</th>
                 <th>Precio facturación</th>
-                <th>Cantidad</th>
+                <th><?= ($col_cant_aprob && ($is_admin || $is_viewer)) ? 'Cantidad solicitada' : 'Cantidad' ?></th>
                 <th>Valor venta</th>
                 <?php if ($show_stock): ?><th class="d-print-none">Existencia</th><?php endif; ?>
                 <?php if ($is_admin || $is_viewer): ?>
@@ -505,7 +518,7 @@ $ph_cant_aprob = $col_cant_aprob ? '' : ' d-print-none';
                 <td><?= htmlspecialchars($lb['materia']) ?></td>
                 <td><?= htmlspecialchars($lb['grado']) ?></td>
                 <td>$ <?= number_format($lb['precio'], 0, ',', '.') ?></td>
-                <td><?= number_format($lb['desc_val'], 0) ?> %</td>
+                <td><?= rtrim(rtrim(number_format($lb['desc_val'], 3, ',', '.'), '0'), ',') ?> %</td>
                 <td>$ <?= number_format($lb['precio_fact'], 0, ',', '.') ?></td>
                 <td style="text-align:center"><?= intval($lb['cantidad']) ?></td>
                 <td>$ <?= number_format($lb['v_venta'], 0, ',', '.') ?></td>
@@ -518,7 +531,7 @@ $ph_cant_aprob = $col_cant_aprob ? '' : ' d-print-none';
                 </td>
                 <td class="print-col-cantaprob<?= $ph_cant_aprob ?>" style="text-align:center">
                   <input type="number" id="c<?= $lb['lpid'] ?>" name="cantidad_a"
-                         class="ap-qty-input" data-lpid="<?= $lb['lpid'] ?>"
+                         class="ap-qty-input" data-lpid="<?= $lb['lpid'] ?>" data-solicitada="<?= intval($lb['cantidad']) ?>"
                          value="<?= htmlspecialchars($lb['cantidad_aprob']) ?>">
                 </td>
                 <?php endif; ?>
@@ -539,7 +552,7 @@ $ph_cant_aprob = $col_cant_aprob ? '' : ' d-print-none';
                 <td style="text-align:center;font-weight:700"><?= $total_c ?></td>
                 <td style="font-weight:700">$ <?= number_format($total_v, 0, ',', '.') ?></td>
                 <?php if ($show_stock): ?><td class="d-print-none"></td><?php endif; ?>
-                <?php if ($is_admin || $is_viewer): ?><td class="print-col-descaprob<?= $ph_desc_aprob ?>"></td><td class="print-col-cantaprob<?= $ph_cant_aprob ?>"></td><?php endif; ?>
+                <?php if ($is_admin || $is_viewer): ?><td class="print-col-descaprob<?= $ph_desc_aprob ?>"></td><td class="print-col-cantaprob<?= $ph_cant_aprob ?>" id="total-cant-aprob" style="text-align:center;font-weight:700"></td><?php endif; ?>
                 <?php if ($can_edit): ?><td></td><?php endif; ?>
               </tr>
             </tfoot>
@@ -677,6 +690,19 @@ $ph_cant_aprob = $col_cant_aprob ? '' : ' d-print-none';
 <script src="src/plugins/datatables/js/jquery.dataTables.min.js"></script>
 <script src="src/plugins/datatables/js/dataTables.bootstrap4.min.js"></script>
 <script>
+// Total de la columna "Cantidad aprobada": libros sin cantidad aprobada cuentan con lo solicitado.
+// Solo se muestra si al menos un libro tiene cantidad aprobada.
+function actualizarTotalCantAprob() {
+  var total = 0, alguna = false;
+  $('.ap-qty-input').each(function () {
+    var v = $.trim($(this).val());
+    if (v !== '') alguna = true;
+    total += (v !== '') ? (parseInt(v, 10) || 0) : (parseInt($(this).data('solicitada'), 10) || 0);
+  });
+  $('#total-cant-aprob').text(alguna ? total : '');
+}
+$(function () { actualizarTotalCantAprob(); });
+$(document).on('input', '.ap-qty-input', actualizarTotalCantAprob);
 function buildLibpVal(lpid) {
   return $('#c'+lpid).val() + '/' + lpid + '/' + $('#d'+lpid).val();
 }

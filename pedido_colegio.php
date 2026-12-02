@@ -52,7 +52,7 @@ if (intval($pedido['tipo'] ?? 0) != 3) {
   $sub_zona_nombre = $sz['sub_zona'] ?? '—';
 }
 
-if (intval($pedido['tipo'] ?? 0) == 3 || intval($pedido['tipo'] ?? 0) == 3 || intval($pedido['tipo'] ?? 0) == 10) {
+if (intval($pedido['tipo'] ?? 0) == 3) {
   $parts     = explode("/", $pedido['zona'] ?? '');
   $d_empresa = htmlspecialchars(trim($parts[0] ?? ''));
   $d_zona    = htmlspecialchars(trim($parts[1] ?? ''));
@@ -452,6 +452,8 @@ $ph_cant_aprob = $col_cant_aprob ? '' : ' d-print-none';
   }
   .pc-paq-tag { display:inline-flex; align-items:center; gap:4px; margin-top:3px; font-size:.7rem; font-weight:600; color:#4338ca; background:#eef2ff; border-radius:6px; padding:1px 7px; }
     /* Precio venta padre editable (venta directa, pedido Pendiente o Aprobado) */
+  .pc-badge-vd { display:inline-flex; align-items:center; gap:5px; margin-left:10px; vertical-align:middle; font-size:.78rem; font-weight:700;
+                 color:#9a3412; background:#ffedd5; border:1px solid #fdba74; border-radius:999px; padding:3px 11px; letter-spacing:.02em; }
     .pp-wrap { display:inline-flex; align-items:center; border:1.5px solid #d1d5db; border-radius:8px; background:#fff; padding:0 8px; min-width:110px; transition:border-color .15s, box-shadow .15s; }
     .pp-wrap:focus-within { border-color:#2563eb; box-shadow:0 0 0 3px rgba(37,99,235,.15); }
     .pp-wrap.pp-guardando { border-color:#94a3b8; }
@@ -481,6 +483,11 @@ $ph_cant_aprob = $col_cant_aprob ? '' : ' d-print-none';
                 Pedido <?= $ac['label'] ?>
               </h4>
             </div>
+                <?php if ($es_vd): // Canal "Venta directa - Eureka" en la adopción (o pedido marcado para Andrea): se avisa en el encabezado (2026-12-01). ?>
+                <span class="pc-badge-vd" title="La adopción de este colegio tiene el canal de venta &quot;Venta directa - Eureka&quot;">
+                  <i class="bi bi-shop"></i> Venta directa
+                </span>
+                <?php endif; ?>
             <nav aria-label="breadcrumb">
               <ol class="breadcrumb">
                 <li class="breadcrumb-item"><a href="lista_pedidos.php?tp=<?= $tp ?>">Pedidos</a></li>
@@ -630,6 +637,18 @@ $ph_cant_aprob = $col_cant_aprob ? '' : ' d-print-none';
           </a>
         </div>
         <?php endif; ?>
+        <?php if ($es_vd && empty($pedido['para_andrea'])):
+          // Fecha de venta elegida (opcional) al solicitar el pedido, 2026-11-25. Va con las demás tarjetas, antes de las de ancho completo.
+          $vd_h = fn($h) => $h ? date('g:i a', strtotime($h)) : '';
+          if ($pedido['vd_fecha_venta']): ?>
+        <div class="mc-card">
+          <div class="mc-card-icon purple"><i class="bi bi-calendar-event"></i></div>
+          <div>
+            <p class="mc-card-label">Fecha de venta</p>
+            <p class="mc-card-val"><?= date('d/m/Y', strtotime($pedido['vd_fecha_venta'])) ?><?= $pedido['vd_hora_inicio'] ? ' · ' . $vd_h($pedido['vd_hora_inicio']) . ' a ' . $vd_h($pedido['vd_hora_fin']) : '' ?></p>
+          </div>
+        </div>
+        <?php endif; endif; ?>
         <?php if (!empty($pedido['dir_ent'])): ?>
         <div class="mc-card mc-card-full">
           <div class="mc-card-icon blue"><i class="bi bi-house-door"></i></div>
@@ -728,7 +747,7 @@ $ph_cant_aprob = $col_cant_aprob ? '' : ' d-print-none';
                 <td class="d-print-none"><?= htmlspecialchars($lb['materia']) ?></td>
                 <td><?= htmlspecialchars($lb['grado']) ?></td>
                 <td>$ <?= number_format($lb['precio'], 0, ',', '.') ?></td>
-                <td><?= number_format($lb['desc_pct'], 0) ?> %</td>
+                <td><?= rtrim(rtrim(number_format($lb['desc_pct'], 3, ',', '.'), '0'), ',') ?> %</td>
                 <td>$ <?= number_format($lb['precio_fact'], 0, ',', '.') ?></td>
                 <td style="text-align:center"><?= intval($lb['cantidad']) ?></td>
                 <td>$ <?= number_format($lb['v_venta'], 0, ',', '.') ?></td>
@@ -811,6 +830,12 @@ $ph_cant_aprob = $col_cant_aprob ? '' : ' d-print-none';
           <button type="button" id="imprimir" class="mc-btn mc-btn-teal">
             <i class="bi bi-printer"></i> Imprimir
           </button>
+          <?php endif; ?>
+          <?php if ($es_vd && intval($pedido['eid'] ?? 0) != ESTADO_ANULADO): ?>
+          <!-- Venta directa (2026-11-25): lleva al módulo Planillas de devolución con este pedido elegido. -->
+          <a href="planillas_devolucion.php?id_pedido=<?= (int)$id_pedido ?>" target="_blank" class="mc-btn mc-btn-teal" style="text-decoration:none">
+            <i class="bi bi-clipboard-check"></i> Planilla de devolución
+          </a>
           <?php endif; ?>
           <?php if ($can_act): ?>
             <?php if (intval($pedido['eid'] ?? 0) == 1): ?>
