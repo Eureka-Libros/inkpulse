@@ -63,6 +63,11 @@ if (intval($pedido['tipo'] ?? 0) == 3) {
   $d_resp    = htmlspecialchars($pedido['responsable'] ?? '—');
 }
 
+// Cliente
+$stmt4 = $bdd->prepare("SELECT CONCAT(year,'-',conse) as n_adop FROM presupuestos WHERE id_colegio = ? AND id_periodo= ? AND definido=1");
+$stmt4->execute([$pedido['id_colegio'], $pedido['id_periodo']]);
+$n_adop = $stmt4->fetch();
+
 // Libros. Desde 2026-11-10 un libro puede venir de un paquete (libros_pedidos.id_paquete) y, con adopción "Ambos",
 // también como suelto en el mismo pedido: se agrupa por renglón de libros_pedidos (antes por libro) para no juntarlos.
 require_once("includes/pedido_paquetes.php");
@@ -541,6 +546,13 @@ $ph_cant_aprob = $col_cant_aprob ? '' : ' d-print-none';
           <div>
             <p class="mc-card-label"># Pedido</p>
             <p class="mc-card-val"><?= $id_pedido ?></p>
+          </div>
+        </div>
+        <div class="mc-card">
+          <div class="mc-card-icon blue"><i class="bi bi-file-binary"></i></div>
+          <div>
+            <p class="mc-card-label"># Adopción</p>
+            <p class="mc-card-val"><?= $n_adop['n_adop'] ?></p>
           </div>
         </div>
         <div class="mc-card">
